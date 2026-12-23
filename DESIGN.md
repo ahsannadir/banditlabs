@@ -1,10 +1,10 @@
 <!-- MIT licensed. Copyright and license: https://opendesignmd.com/licenses/ -->
 
-# How makingsoftware.com is designed
+# How the interface is designed
 
 ## Overview
 
-Making Software presents itself as a digital reference manual for people who design and build software. The visual system combines the authority of technical documentation with the warmth of hand-crafted illustration. A pixel-art logotype in electric blue establishes immediate identity, while the interior pages adopt a clean editorial structure: generous white space, a fixed left navigation sidebar, and centered article content with technical diagrams.
+This interface presents itself as a digital reference manual for people who design and build software. The visual system combines the authority of technical documentation with the warmth of hand-crafted illustration. A pixel-art logotype in electric blue establishes immediate identity, while the interior pages adopt a clean editorial structure: generous white space, a fixed left navigation sidebar, and centered article content with technical diagrams.
 
 The design language sits at the intersection of engineering precision and approachable explanation. Isometric diagrams with labeled callouts explain complex concepts like shader pipelines and disk drive mechanics. The typography pairs a warm serif for body text with a monospace family for navigation, labels, and metadata. Color is restrained to near-black text on warm white, with a single electric blue reserved for the brand mark, active navigation states, and diagram highlights. The overall impression is of a carefully typeset technical book that happens to live in a browser.
 
@@ -19,7 +19,7 @@ The palette is intentionally minimal, derived from print editorial conventions r
 | action | #103DFF | Brand logotype, active navigation links, diagram highlights, interactive accents |
 | canvas | #FBFBFB | Page background, sidebar fill, header area, content surfaces |
 
-The canvas tone serves as the universal background for all surfaces, from the page itself to the FAQ detail panels and diagram backgrounds. No distinct surface elevation color is used; the design maintains a flat, single-plane aesthetic throughout. The action blue appears most dramatically in the pixel-art "MAKING SOFTWARE" wordmark and in selected navigation items, where it signals the current location within the manual's hierarchy. Diagrams use this same blue for callout lines and labels, creating visual continuity between the brand and the explanatory illustrations. No dark mode is present in the visible surfaces; the system assumes light-background reading throughout.
+The canvas tone serves as the universal background for all surfaces, from the page itself to the FAQ detail panels and diagram backgrounds. No distinct surface elevation color is used; the design maintains a flat, single-plane aesthetic throughout. The action blue appears most dramatically in the pixel-art wordmark and in selected navigation items, where it signals the current location within the manual's hierarchy. Diagrams use this same blue for callout lines and labels, creating visual continuity between the brand and the explanatory illustrations. No dark mode is present in the visible surfaces; the system assumes light-background reading throughout.
 
 ## Typography
 
@@ -53,7 +53,7 @@ The homepage abandons this sidebar structure for a more fluid composition, allow
 
 Illustrations are the defining visual element, rendered in a consistent isometric or technical-drawing style with blue line art on white or light backgrounds. Diagrams feature labeled callouts with leader lines connecting terms to specific parts, mimicking engineering schematics. The style is flat, with minimal shading, relying on line weight and occasional solid blue fills to indicate depth or emphasis.
 
-The pixel-art logotype "MAKING SOFTWARE" uses a constructed grid where each letter is built from visible pixels, giving it a retro-computing aesthetic that references the manual's subject matter. This same pixel logic extends to small UI elements like breadcrumb arrows and navigation indicators.
+The pixel-art logotype uses a constructed grid where each letter is built from visible pixels, giving it a retro-computing aesthetic that references the manual's subject matter. This same pixel logic extends to small UI elements like breadcrumb arrows and navigation indicators.
 
 Decorative horizontal rules appear as dashed lines, separating header metadata from content and marking section transitions. These rules use a light gray or the action blue, maintaining the technical drawing convention throughout.
 
