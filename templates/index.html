@@ -1,0 +1,277 @@
+{% extends "base.html" %}
+{% block title %}BanditLabs — Multi-armed bandits, tested by hand{% endblock %}
+{% block body_class %}page-home{% endblock %}
+
+{% block content %}
+<section class="home-hero" aria-labelledby="hero-title">
+  <div class="hero-copy">
+    <p class="eyebrow hero-eyebrow"><span class="eyebrow-pip"></span>Reinforcement Learning · Course project</p>
+    <h1 class="hero-wordmark" id="hero-title">
+      {{ pixel_wordmark("BANDIT\nLABS", css_class="hero-pixel", title="BanditLabs") }}
+    </h1>
+    <p class="hero-lede">Four ways to choose an arm. One question: <em>how much should you explore?</em></p>
+    <p class="hero-body">Pull an arm, see a reward, move your estimate. BanditLabs turns Chapter 2 of Sutton &amp; Barto into a working lab. Step through one episode, race all four strategies, then let the arms drift underneath them.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="{{ url_for('arena') }}">
+        Open live arena
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+      </a>
+      <a class="btn btn-secondary" href="{{ url_for('benchmark') }}">
+        Run the benchmark
+        <svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg>
+      </a>
+    </div>
+    <dl class="hero-facts" aria-label="Lab facts">
+      <div>
+        <dt>Strategies</dt>
+        <dd>04</dd>
+      </div>
+      <div>
+        <dt>Testbeds</dt>
+        <dd>02</dd>
+      </div>
+      <div>
+        <dt>Runs per experiment</dt>
+        <dd>300<span>+</span></dd>
+      </div>
+      <div>
+        <dt>Pulls per run</dt>
+        <dd>10k<span>max</span></dd>
+      </div>
+    </dl>
+  </div>
+
+  <figure class="hero-figure blueprint" aria-labelledby="hero-figure-caption">
+    <div class="figure-bar">
+      <span class="eyebrow">Fig. 00</span>
+      <span class="eyebrow">The bandit loop</span>
+    </div>
+    <div class="diagram-wrap">
+      <svg class="diagram" viewBox="0 0 560 500" role="img" aria-labelledby="diagram-title diagram-desc">
+        <title id="diagram-title">The exploration and exploitation loop of a multi-armed bandit</title>
+        <desc id="diagram-desc">A four-step loop: choose an arm using a greedy or curious rule, pull it and sample a reward from the hidden mean, observe the reward and regret, then update the estimate. In the centre is a pixel-style bandit cabinet with a lever.</desc>
+        <defs>
+          <marker id="arrowBlue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#103DFF"/>
+          </marker>
+          <marker id="arrowInk" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#0C0A09"/>
+          </marker>
+        </defs>
+
+        <!-- Outside loop connectors -->
+        <g class="loop-lines" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M 198 71 H 356" stroke="#103DFF" stroke-width="1.6" stroke-dasharray="2 5" marker-end="url(#arrowBlue)"/>
+          <path d="M 532 71 H 544 V 421 H 538" stroke="#103DFF" stroke-width="1.6" stroke-dasharray="2 5" marker-end="url(#arrowBlue)"/>
+          <path d="M 362 421 H 204" stroke="#103DFF" stroke-width="1.6" stroke-dasharray="2 5" marker-end="url(#arrowBlue)"/>
+          <path d="M 28 421 H 14 V 71 H 22" stroke="#103DFF" stroke-width="1.6" stroke-dasharray="2 5" marker-end="url(#arrowBlue)"/>
+        </g>
+        <text class="diagram-mono diagram-blue" x="278" y="58" text-anchor="middle">PICK Aₜ</text>
+        <text class="diagram-mono diagram-blue" x="552" y="246" text-anchor="middle" transform="rotate(90 552 246)">ENVIRONMENT</text>
+        <text class="diagram-mono diagram-blue" x="280" y="408" text-anchor="middle">OBSERVE Rₜ</text>
+        <text class="diagram-mono diagram-blue" x="8" y="246" text-anchor="middle" transform="rotate(-90 8 246)">UPDATE</text>
+
+        <!-- Nodes -->
+        <g class="diagram-node">
+          <rect x="28" y="34" width="170" height="74"/>
+          <text class="diagram-mono diagram-blue" x="44" y="59">01 / CHOOSE</text>
+          <text class="diagram-serif" x="44" y="84">greedy or curious</text>
+        </g>
+        <g class="diagram-node">
+          <rect x="362" y="34" width="170" height="74"/>
+          <text class="diagram-mono diagram-blue" x="378" y="59">02 / PULL</text>
+          <text class="diagram-serif" x="378" y="84">sample from q*(Aₜ)</text>
+        </g>
+        <g class="diagram-node">
+          <rect x="362" y="384" width="170" height="74"/>
+          <text class="diagram-mono diagram-blue" x="378" y="409">03 / OBSERVE</text>
+          <text class="diagram-serif" x="378" y="434">one noisy reward</text>
+        </g>
+        <g class="diagram-node">
+          <rect x="28" y="384" width="170" height="74"/>
+          <text class="diagram-mono diagram-blue" x="44" y="409">04 / UPDATE</text>
+          <text class="diagram-serif" x="44" y="434">move Q toward R</text>
+        </g>
+
+        <!-- Pixel-style bandit cabinet -->
+        <g class="cabinet">
+          <polygon points="220,178 246,154 346,154 320,178" fill="#F4F6FF" stroke="#103DFF" stroke-width="1.6"/>
+          <polygon points="320,178 346,154 346,266 320,290" fill="#ECF0FF" stroke="#103DFF" stroke-width="1.6"/>
+          <rect x="220" y="178" width="100" height="112" fill="#FBFBFB" stroke="#103DFF" stroke-width="1.6"/>
+          <rect x="233" y="191" width="74" height="40" fill="#103DFF"/>
+          <text class="diagram-serif diagram-inverse" x="270" y="218" text-anchor="middle">Q(A)?</text>
+          <circle cx="244" cy="260" r="5" fill="#FBFBFB" stroke="#103DFF" stroke-width="1.4"/>
+          <circle cx="264" cy="260" r="5" fill="#103DFF" stroke="#103DFF" stroke-width="1.4"/>
+          <circle cx="284" cy="260" r="5" fill="#FBFBFB" stroke="#103DFF" stroke-width="1.4"/>
+          <line x1="297" y1="274" x2="309" y2="274" stroke="#0C0A09" stroke-width="1.2"/>
+          <line x1="330" y1="206" x2="368" y2="178" stroke="#0C0A09" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="371" cy="176" r="6.5" fill="#103DFF"/>
+          <path d="M 326 276 L 326 292 L 344 279" fill="none" stroke="#0C0A09" stroke-width="1.2"/>
+        </g>
+
+        <!-- Callouts -->
+        <g class="callouts" fill="none" stroke="#103DFF" stroke-width="1.2">
+          <path d="M 140 172 H 194 L 238 158" stroke-dasharray="2 4"/>
+          <path d="M 140 322 H 202 L 246 272" stroke-dasharray="2 4"/>
+          <path d="M 398 304 H 356 L 318 270" stroke-dasharray="2 4"/>
+        </g>
+        <circle cx="238" cy="158" r="2.6" fill="#103DFF"/>
+        <circle cx="246" cy="272" r="2.6" fill="#103DFF"/>
+        <circle cx="318" cy="270" r="2.6" fill="#103DFF"/>
+        <g class="diagram-callout">
+          <text class="diagram-mono" x="140" y="160" text-anchor="end">HIDDEN q*(a)</text>
+          <text class="diagram-mono diagram-muted" x="140" y="148" text-anchor="end">TRUE MEAN</text>
+          <text class="diagram-mono" x="140" y="336" text-anchor="end">ESTIMATE Q(a)</text>
+          <text class="diagram-mono diagram-muted" x="140" y="324" text-anchor="end">WHAT YOU KNOW</text>
+          <text class="diagram-mono" x="402" y="308">REWARD R</text>
+          <text class="diagram-mono diagram-muted" x="402" y="296">WHAT YOU SEE</text>
+        </g>
+
+        <!-- Tiny pixel accent clouds -->
+        <g fill="#103DFF" opacity="0.9">
+          <rect x="66" y="240" width="8" height="8"/><rect x="74" y="232" width="8" height="8"/><rect x="82" y="240" width="8" height="8"/>
+        </g>
+        <g fill="#0C0A09" opacity="0.22">
+          <rect x="466" y="176" width="6" height="6"/><rect x="472" y="170" width="6" height="6"/><rect x="478" y="176" width="6" height="6"/>
+        </g>
+      </svg>
+    </div>
+    <figcaption class="figure-caption" id="hero-figure-caption">
+      <span class="figure-num">00</span>
+      <span>A bandit hides the true mean. Each pull returns one noisy reward, and the estimate moves a little. Exploration is how the estimate learns; exploitation is how it earns.</span>
+    </figcaption>
+  </figure>
+</section>
+
+<section class="home-intro" aria-labelledby="intro-title">
+  <div class="intro-heading">
+    <p class="eyebrow">The problem <span class="slash">/</span> One decision at a time</p>
+    <h2 class="section-display" id="intro-title">You cannot know which arm is best <em>without trying it.</em></h2>
+  </div>
+  <div class="intro-body">
+    <p class="lead">A multi-armed bandit gives you <strong>K</strong> choices. Each arm has a hidden payoff. You see only the reward from the arm you pull.</p>
+    <p>Pull the arm that looks best and you earn now, but learn nothing about the rest. Try the others and you learn, but you may pay for it in lost reward. This is the exploration–exploitation trade-off, and every strategy in this lab is one answer to it.</p>
+    <p>The project compares four classic answers from Sutton &amp; Barto: <strong>ε-greedy</strong>, <strong>optimistic initial values</strong>, <strong>UCB</strong>, and the <strong>gradient bandit</strong>. Then it breaks the comfortable assumption that the arms hold still. In the drift lab, the true means take a random-walk step after every pull, so a strategy must learn and re-learn at the same time.</p>
+    <a class="text-link" href="{{ url_for('methods') }}#testbed">Read the testbed recipe <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+  </div>
+</section>
+
+<section class="method-index" aria-labelledby="methods-index-title">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">Index A <span class="slash">/</span> Four ways to choose</p>
+      <h2 class="section-display" id="methods-index-title">Four strategies, <em>one question.</em></h2>
+    </div>
+    <a class="text-link section-head-link" href="{{ url_for('methods') }}">Full reference <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+  </div>
+  <div class="method-cards">
+    <a class="method-card" href="{{ url_for('methods') }}#epsilon">
+      <div class="method-card-top">
+        <span class="method-card-num">M.01</span>
+        <span class="method-card-glyph" aria-hidden="true">ε</span>
+      </div>
+      <h3>ε-Greedy</h3>
+      <p>Usually take the best-looking arm. With probability ε, pull a random arm instead.</p>
+      <div class="method-card-foot">
+        <span>Explores by <strong>random chance</strong></span>
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg>
+      </div>
+    </a>
+    <a class="method-card" href="{{ url_for('methods') }}#optimistic">
+      <div class="method-card-top">
+        <span class="method-card-num">M.02</span>
+        <span class="method-card-glyph" aria-hidden="true">Q₀</span>
+      </div>
+      <h3>Optimistic starts</h3>
+      <p>Give every arm a high initial value. Disappointment then drives you to try the next one.</p>
+      <div class="method-card-foot">
+        <span>Explores by <strong>initial optimism</strong></span>
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg>
+      </div>
+    </a>
+    <a class="method-card" href="{{ url_for('methods') }}#ucb">
+      <div class="method-card-top">
+        <span class="method-card-num">M.03</span>
+        <span class="method-card-glyph" aria-hidden="true">√</span>
+      </div>
+      <h3>UCB</h3>
+      <p>Add a confidence bonus to each estimate. Uncertain arms get the benefit of the doubt.</p>
+      <div class="method-card-foot">
+        <span>Explores by <strong>uncertainty</strong></span>
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg>
+      </div>
+    </a>
+    <a class="method-card" href="{{ url_for('methods') }}#gradient">
+      <div class="method-card-top">
+        <span class="method-card-num">M.04</span>
+        <span class="method-card-glyph" aria-hidden="true">π</span>
+      </div>
+      <h3>Gradient bandit</h3>
+      <p>Keep a preference score per arm. Sample from a softmax policy and push preferences toward reward.</p>
+      <div class="method-card-foot">
+        <span>Explores by <strong>softmax sampling</strong></span>
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg>
+      </div>
+    </a>
+  </div>
+</section>
+
+<section class="lab-index blueprint-light" aria-labelledby="labs-title">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">Index B <span class="slash">/</span> Three benches</p>
+      <h2 class="section-display" id="labs-title">Start with one pull. <em>Stay for the evidence.</em></h2>
+    </div>
+    <p class="section-head-note">Each bench runs real simulations on the server. Change a setting, start a new run, and read the result.</p>
+  </div>
+  <div class="lab-cards">
+    <a class="lab-card" href="{{ url_for('arena') }}">
+      <div class="lab-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-flask"></use></svg></div>
+      <span class="lab-card-num">Lab 01</span>
+      <h3>Live arena</h3>
+      <p>Watch one strategy pull one arm at a time. Reveal the hidden means when you want to see how far the estimate is from the truth.</p>
+      <ul class="lab-card-list">
+        <li>Step once, run 10 pulls, or autoplay</li>
+        <li>See estimates, counts, and true means</li>
+        <li>Switch drift on mid-experiment</li>
+      </ul>
+      <span class="lab-card-cta">Open live arena <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></span>
+    </a>
+    <a class="lab-card" href="{{ url_for('benchmark') }}">
+      <div class="lab-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg></div>
+      <span class="lab-card-num">Lab 02</span>
+      <h3>Benchmark</h3>
+      <p>Race the four strategies on the same bandit problems. Average over many independent runs to separate a real effect from one lucky seed.</p>
+      <ul class="lab-card-list">
+        <li>Normal or Bernoulli rewards</li>
+        <li>Up to 2,000 runs and 10,000 pulls</li>
+        <li>Reward, optimal-action, and regret curves</li>
+      </ul>
+      <span class="lab-card-cta">Open benchmark <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></span>
+    </a>
+    <a class="lab-card" href="{{ url_for('drift_lab') }}">
+      <div class="lab-card-icon"><svg class="icon" aria-hidden="true"><use href="#i-trending"></use></svg></div>
+      <span class="lab-card-num">Lab 03</span>
+      <h3>Drift lab</h3>
+      <p>Start all arms equal, then let every true mean take a small random-walk step after each pull. Old evidence goes stale.</p>
+      <ul class="lab-card-list">
+        <li>Sample average versus constant α</li>
+        <li>All four strategies on drifting arms</li>
+        <li>A trace of one moving testbed</li>
+      </ul>
+      <span class="lab-card-cta">Open drift lab <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></span>
+    </a>
+  </div>
+</section>
+
+<section class="home-quote" aria-label="Takeaway">
+  <div class="quote-mark" aria-hidden="true">{{ pixel_wordmark("Q", title="") }}</div>
+  <blockquote>
+    <p>“You cannot know which arm is best without trying it. You cannot keep trying every arm forever.”</p>
+  </blockquote>
+  <div class="quote-foot">
+    <span class="eyebrow">The trade-off in two lines</span>
+    <a class="btn btn-primary" href="{{ url_for('arena') }}">Make the first pull <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+  </div>
+</section>
+{% endblock %}

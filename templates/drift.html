@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block title %}Drift lab — BanditLabs{% endblock %}
+{% block body_class %}page-lab page-drift{% endblock %}
+
+{% block content %}
+<header class="chapter-head">
+  <p class="crumbs"><a href="{{ url_for('index') }}">Manual</a><span>/</span><span>Lab 03</span></p>
+  <p class="eyebrow chapter-meta">Drift lab · Non-stationary arms · Tracking experiment</p>
+  <h1 class="chapter-title">When the arms move, <em>yesterday’s answer expires.</em></h1>
+  <p class="chapter-sub">All ten true means start equal. After every pull, each mean takes a small random-walk step. Compare a rule that remembers everything with rules that slowly forget.</p>
+  <div class="chapter-rule" aria-hidden="true"><span></span></div>
+</header>
+
+<div class="workbench">
+  <form class="rail panel" id="driftForm" novalidate aria-label="Drift experiment setup">
+    <div class="rail-head">
+      <span class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-trending"></use></svg>Drift setup</span>
+      <span class="rail-note">Ten arms, one moving testbed</span>
+    </div>
+    <div class="rail-body">
+      <section class="rail-section">
+        <h2 class="rail-title">Environment</h2>
+        <div class="field">
+          <span class="field-label">Reward type</span>
+          <div class="seg" id="driftEnvSeg" role="group" aria-label="Reward type">
+            <button type="button" class="is-active" data-env="normal" aria-pressed="true">Normal</button>
+            <button type="button" data-env="bernoulli" aria-pressed="false">Bernoulli</button>
+          </div>
+          <p class="field-help" id="driftEnvHelp">Start at 0. After each pull: q* ← q* + N(0, σ²). Reward: q* + N(0, 1).</p>
+        </div>
+        <div class="field">
+          <span class="field-label">Horizon (pulls per run)</span>
+          <div class="seg seg-full" id="driftHorizonSeg" role="group" aria-label="Horizon">
+            <button type="button" data-steps="2000" aria-pressed="false">2,000</button>
+            <button type="button" class="is-active" data-steps="5000" aria-pressed="true">5,000</button>
+            <button type="button" data-steps="10000" aria-pressed="false">10,000</button>
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label class="field-label" for="driftRuns">Runs</label>
+            <input class="input" type="number" id="driftRuns" min="10" max="1000" step="10" value="100" required>
+          </div>
+          <div class="field">
+            <label class="field-label" for="driftSeed">Seed</label>
+            <input class="input" type="number" id="driftSeed" min="0" max="4294967295" step="1" value="7" required>
+          </div>
+        </div>
+        <div class="field">
+          <div class="field-label-row">
+            <label for="driftSigma">Drift σ per pull</label>
+            <output class="range-value" id="driftSigmaOut" for="driftSigma">0.010</output>
+          </div>
+          <input type="range" id="driftSigma" min="0.005" max="0.05" step="0.005" value="0.01" data-output="driftSigmaOut" data-format="sigma">
+          <p class="field-help">The textbook exercise uses σ = 0.01. Larger values make the best arm change faster.</p>
+        </div>
+      </section>
+
+      <section class="rail-section">
+        <h2 class="rail-title">Shared parameters</h2>
+        <div class="field">
+          <div class="field-label-row">
+            <label for="driftEpsilon">ε (for both ε-greedy rules)</label>
+            <output class="range-value" id="driftEpsilonOut" for="driftEpsilon">0.10</output>
+          </div>
+          <input type="range" id="driftEpsilon" min="0.01" max="0.3" step="0.01" value="0.1" data-output="driftEpsilonOut" data-format="decimal">
+        </div>
+        <div class="field">
+          <label class="field-label" for="driftAlpha">α (constant step and gradient)</label>
+          <input class="input" type="number" id="driftAlpha" min="0.01" max="0.5" step="0.01" value="0.1" required>
+          <p class="field-help">Smaller α remembers longer; larger α reacts faster but learns noisily.</p>
+        </div>
+      </section>
+
+      <section class="rail-section">
+        <h2 class="rail-title">Five rules in the race</h2>
+        <ul class="rule-list">
+          <li><span class="swatch swatch-0" aria-hidden="true"></span><span><strong>ε-greedy · sample average</strong><small>Every past reward keeps equal weight.</small></span></li>
+          <li><span class="swatch swatch-1" aria-hidden="true"></span><span><strong>ε-greedy · constant α</strong><small>Old rewards fade by (1 − α) each pull.</small></span></li>
+          <li><span class="swatch swatch-2" aria-hidden="true"></span><span><strong>UCB · constant α</strong><small>Confidence bonus plus a moving estimate.</small></span></li>
+          <li><span class="swatch swatch-3" aria-hidden="true"></span><span><strong>Optimistic · constant α</strong><small>High Q₀ starts the exploration; optimism fades.</small></span></li>
+          <li><span class="swatch swatch-4" aria-hidden="true"></span><span><strong>Gradient bandit</strong><small>Softmax policy with a running reward baseline.</small></span></li>
+        </ul>
+      </section>
+    </div>
+    <div class="rail-foot">
+      <button type="submit" class="btn btn-primary btn-full" id="driftRun">
+        <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+        <span id="driftRunLabel">Run drift experiment</span>
+      </button>
+      <button type="button" class="btn btn-secondary btn-full" id="driftReset">
+        <svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg>
+        Restore defaults
+      </button>
+      <p class="rail-foot-note">Five thousand pulls and 100 runs is a good first look. The textbook suggests longer runs for this exercise.</p>
+    </div>
+  </form>
+
+  <div class="stage-wrap" id="driftStage">
+    <div class="loading-veil" id="driftLoading" hidden>
+      <span class="spinner" aria-hidden="true"></span>
+      <span class="eyebrow" id="driftLoadingText">Letting the arms drift…</span>
+    </div>
+
+    <div class="result-bar">
+      <div class="result-meta">
+        <span class="result-status"><span class="status-dot"></span>Run complete</span>
+        <span id="driftRunMeta">No run yet</span>
+      </div>
+      <span class="result-runtime" id="driftRuntime"></span>
+    </div>
+
+    <div class="finding" aria-live="polite">
+      <span class="eyebrow finding-label">Reading <span class="slash">/</span> Fig. 03</span>
+      <p id="driftInsight">Run the experiment to see whether constant step size tracks the moving best arm.</p>
+    </div>
+
+    <div class="delta-strip panel" aria-label="Sample average versus constant step size">
+      <div class="delta-cell">
+        <span class="eyebrow">ε-greedy · sample average</span>
+        <strong id="driftSampleOpt">—</strong>
+        <span class="metric-sub">optimal pulls in last 10%</span>
+      </div>
+      <div class="delta-arrow" aria-hidden="true">
+        <svg class="icon"><use href="#i-arrow-right"></use></svg>
+      </div>
+      <div class="delta-cell">
+        <span class="eyebrow">ε-greedy · constant α</span>
+        <strong id="driftConstantOpt">—</strong>
+        <span class="metric-sub">optimal pulls in last 10%</span>
+      </div>
+      <div class="delta-cell delta-highlight">
+        <span class="eyebrow">Change from constant step</span>
+        <strong id="driftDeltaOpt">—</strong>
+        <span class="metric-sub" id="driftDeltaReward">reward per pull</span>
+      </div>
+    </div>
+
+    <section class="panel scoreboard-panel" aria-labelledby="driftTableTitle">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">Table 03</span>
+          <h2 class="panel-title" id="driftTableTitle">Scoreboard · this drift run</h2>
+        </div>
+        <span class="panel-note">Ranked by average reward per pull</span>
+      </div>
+      <div class="table-scroll">
+        <table class="scoreboard" id="driftTable">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Rule</th>
+              <th scope="col" class="num">Avg reward</th>
+              <th scope="col" class="num">Last 10% reward</th>
+              <th scope="col" class="num">Optimal · last 10%</th>
+              <th scope="col" class="num">Cumulative regret</th>
+              <th scope="col" class="num">Best-arm pick</th>
+            </tr>
+          </thead>
+          <tbody id="driftTableBody">
+            <tr><td colspan="7" class="table-empty">No results yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="charts-grid">
+      <section class="panel chart-card chart-wide" aria-labelledby="driftRewardTitle">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">Fig. 03A</span>
+            <h2 class="panel-title" id="driftRewardTitle">Average reward per pull</h2>
+          </div>
+          <span class="panel-note">Higher is better</span>
+        </div>
+        <div class="panel-body chart-body">
+          <div class="chart-legend" id="legendDriftReward"></div>
+          <div class="chart-frame">
+            <canvas id="driftChartReward" role="img" aria-label="Line chart comparing average reward per pull for five bandit rules under drifting arms"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel chart-card" aria-labelledby="driftOptimalTitle">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">Fig. 03B</span>
+            <h2 class="panel-title" id="driftOptimalTitle">Optimal arm selected</h2>
+          </div>
+          <span class="panel-note">% of pulls</span>
+        </div>
+        <div class="panel-body chart-body">
+          <div class="chart-legend" id="legendDriftOptimal"></div>
+          <div class="chart-frame">
+            <canvas id="driftChartOptimal" role="img" aria-label="Line chart comparing optimal arm selection rates for five bandit rules under drifting arms"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel chart-card" aria-labelledby="driftPathTitle">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">Fig. 03C</span>
+            <h2 class="panel-title" id="driftPathTitle">One drifting testbed</h2>
+          </div>
+          <span class="panel-note" id="driftPathNote">Run 01 · true means</span>
+        </div>
+        <div class="panel-body chart-body">
+          <div class="chart-legend" id="legendDriftPath">
+            <span class="legend-item"><span class="swatch swatch-plain" aria-hidden="true"></span>Ten true means</span>
+            <span class="legend-item"><span class="swatch swatch-0" aria-hidden="true"></span>Final best arm</span>
+          </div>
+          <div class="chart-frame">
+            <canvas id="driftChartPath" role="img" aria-label="Line chart showing ten true arm means taking random-walk steps across one run"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel chart-card chart-wide" aria-labelledby="driftRegretTitle">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">Fig. 03D</span>
+            <h2 class="panel-title" id="driftRegretTitle">Cumulative regret</h2>
+          </div>
+          <span class="panel-note">Lower is better</span>
+        </div>
+        <div class="panel-body chart-body">
+          <div class="chart-legend" id="legendDriftRegret"></div>
+          <div class="chart-frame">
+            <canvas id="driftChartRegret" role="img" aria-label="Line chart comparing cumulative regret for five bandit rules under drifting arms"></canvas>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <p class="figure-note" id="driftFootnote">Figures appear after the first run. True means start equal and move after every pull. Constant-step rules use the α set in the rail; ε-greedy uses the shared ε. Lines are means over independent runs; hover a chart to read values.</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/drift.js') }}"></script>
+{% endblock %}

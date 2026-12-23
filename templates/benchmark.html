@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+{% block title %}Benchmark — BanditLabs{% endblock %}
+{% block body_class %}page-lab page-benchmark{% endblock %}
+
+{% block content %}
+<header class="chapter-head">
+  <p class="crumbs"><a href="{{ url_for('index') }}">Manual</a><span>/</span><span>Lab 02</span></p>
+  <p class="eyebrow chapter-meta">Benchmark · Monte Carlo testbed · Multiple runs</p>
+  <h1 class="chapter-title">Four strategies enter. <em>One testbed.</em></h1>
+  <p class="chapter-sub">Every strategy meets the same bandit problems. Average across independent runs to see which rule earns more, finds the best arm sooner, and pays less regret.</p>
+  <div class="chapter-rule" aria-hidden="true"><span></span></div>
+</header>
+
+<div class="workbench">
+  <form class="rail panel" id="benchForm" novalidate aria-label="Benchmark setup">
+    <div class="rail-head">
+      <span class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg>Experiment setup</span>
+      <span class="rail-note">Defaults follow Sutton &amp; Barto</span>
+    </div>
+    <div class="rail-body">
+      <section class="rail-section">
+        <h2 class="rail-title">Testbed</h2>
+        <div class="field">
+          <span class="field-label">Reward type</span>
+          <div class="seg" id="benchEnvSeg" role="group" aria-label="Reward type">
+            <button type="button" class="is-active" data-env="normal" aria-pressed="true">Normal</button>
+            <button type="button" data-env="bernoulli" aria-pressed="false">Bernoulli</button>
+          </div>
+          <p class="field-help" id="benchEnvHelp">True means ~ N(0, 1). Rewards ~ N(mean, 1).</p>
+        </div>
+        <div class="field">
+          <div class="field-label-row">
+            <label for="benchArms">Arms</label>
+            <output class="range-value" id="benchArmsOut" for="benchArms">10</output>
+          </div>
+          <input type="range" id="benchArms" min="2" max="12" step="1" value="10" data-output="benchArmsOut">
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label class="field-label" for="benchSteps">Pulls per run</label>
+            <input class="input" type="number" id="benchSteps" min="100" max="10000" step="100" value="1000" required>
+          </div>
+          <div class="field">
+            <label class="field-label" for="benchRuns">Runs</label>
+            <input class="input" type="number" id="benchRuns" min="10" max="2000" step="10" value="300" required>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="benchSeed">Seed</label>
+          <input class="input" type="number" id="benchSeed" min="0" max="4294967295" step="1" value="42" required>
+        </div>
+        <div class="field">
+          <div class="switch-row">
+            <div>
+              <label class="field-label" for="benchDrift">Non-stationary arms</label>
+              <p class="field-help">All true means start equal and drift after every pull.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="benchDrift">
+              <span class="switch-track"></span>
+            </label>
+          </div>
+          <div class="sub-fields" id="benchDriftFields" hidden>
+            <div class="field-label-row">
+              <label for="benchDriftStd">Drift σ per pull</label>
+              <output class="range-value" id="benchDriftStdOut" for="benchDriftStd">0.010</output>
+            </div>
+            <input type="range" id="benchDriftStd" min="0.005" max="0.1" step="0.005" value="0.01" data-output="benchDriftStdOut" data-format="sigma">
+            <p class="field-help">The textbook exercise starts every arm at zero and uses a normal random-walk step of σ = 0.01 after each pull.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="rail-section">
+        <div class="rail-title-row">
+          <h2 class="rail-title">Strategies</h2>
+          <span class="rail-note">Enable one or more</span>
+        </div>
+
+        <div class="method-config" data-method="epsilon_greedy">
+          <div class="method-config-head">
+            <span class="method-name">ε-Greedy</span>
+            <label class="switch switch-sm" aria-label="Enable ε-greedy">
+              <input type="checkbox" id="benchOnEpsilon" data-enable="epsilon_greedy" checked>
+              <span class="switch-track"></span>
+            </label>
+          </div>
+          <div class="method-config-body">
+            <div class="field">
+              <div class="field-label-row">
+                <label for="benchEpsilon">ε</label>
+                <output class="range-value" id="benchEpsilonOut" for="benchEpsilon">0.10</output>
+              </div>
+              <input type="range" id="benchEpsilon" min="0.01" max="0.5" step="0.01" value="0.10" data-output="benchEpsilonOut" data-format="decimal">
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label class="field-label" for="benchEpsStep">Step size</label>
+                <select class="select" id="benchEpsStep">
+                  <option value="sample">Sample avg</option>
+                  <option value="constant">Constant α</option>
+                </select>
+              </div>
+              <div class="field alpha-wrap" data-alpha-for="benchEpsStep" hidden>
+                <label class="field-label" for="benchEpsAlpha">α</label>
+                <input class="input" type="number" id="benchEpsAlpha" min="0.01" max="1" step="0.01" value="0.1">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="method-config" data-method="optimistic">
+          <div class="method-config-head">
+            <span class="method-name">Optimistic starts</span>
+            <label class="switch switch-sm" aria-label="Enable optimistic initial values">
+              <input type="checkbox" id="benchOnOptimistic" data-enable="optimistic" checked>
+              <span class="switch-track"></span>
+            </label>
+          </div>
+          <div class="method-config-body">
+            <div class="field-grid">
+              <div class="field">
+                <label class="field-label" for="benchOptQ0">Q₀</label>
+                <input class="input" type="number" id="benchOptQ0" min="-10" max="10" step="0.1" value="5">
+              </div>
+              <div class="field">
+                <label class="field-label" for="benchOptAlpha">α</label>
+                <input class="input" type="number" id="benchOptAlpha" min="0.01" max="1" step="0.01" value="0.1">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="method-config" data-method="ucb">
+          <div class="method-config-head">
+            <span class="method-name">UCB</span>
+            <label class="switch switch-sm" aria-label="Enable UCB">
+              <input type="checkbox" id="benchOnUcb" data-enable="ucb" checked>
+              <span class="switch-track"></span>
+            </label>
+          </div>
+          <div class="method-config-body">
+            <div class="field-grid">
+              <div class="field">
+                <label class="field-label" for="benchUcbC">c</label>
+                <input class="input" type="number" id="benchUcbC" min="0" max="5" step="0.1" value="2">
+              </div>
+              <div class="field">
+                <label class="field-label" for="benchUcbStep">Step size</label>
+                <select class="select" id="benchUcbStep">
+                  <option value="sample">Sample avg</option>
+                  <option value="constant">Constant α</option>
+                </select>
+              </div>
+            </div>
+            <div class="field alpha-wrap" data-alpha-for="benchUcbStep" hidden>
+              <label class="field-label" for="benchUcbAlpha">α</label>
+              <input class="input" type="number" id="benchUcbAlpha" min="0.01" max="1" step="0.01" value="0.1">
+            </div>
+          </div>
+        </div>
+
+        <div class="method-config" data-method="gradient">
+          <div class="method-config-head">
+            <span class="method-name">Gradient bandit</span>
+            <label class="switch switch-sm" aria-label="Enable gradient bandit">
+              <input type="checkbox" id="benchOnGradient" data-enable="gradient" checked>
+              <span class="switch-track"></span>
+            </label>
+          </div>
+          <div class="method-config-body">
+            <div class="field-grid">
+              <div class="field">
+                <label class="field-label" for="benchGradAlpha">α</label>
+                <input class="input" type="number" id="benchGradAlpha" min="0.01" max="1" step="0.01" value="0.1">
+              </div>
+              <div class="field">
+                <span class="field-label">Baseline</span>
+                <label class="inline-check" for="benchGradBaseline">
+                  <input type="checkbox" id="benchGradBaseline" checked>
+                  <span>Running avg</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div class="rail-foot">
+      <button type="submit" class="btn btn-primary btn-full" id="benchRun">
+        <svg class="icon" aria-hidden="true"><use href="#i-play"></use></svg>
+        <span id="benchRunLabel">Run comparison</span>
+      </button>
+      <button type="button" class="btn btn-secondary btn-full" id="benchReset">
+        <svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg>
+        Restore defaults
+      </button>
+      <p class="rail-foot-note">Same environments for every rule. Each rule gets its own action and reward randomness.</p>
+    </div>
+  </form>
+
+  <div class="stage-wrap" id="benchStage">
+    <div class="loading-veil" id="benchLoading" hidden>
+      <span class="spinner" aria-hidden="true"></span>
+      <span class="eyebrow" id="benchLoadingText">Running independent bandits…</span>
+    </div>
+
+    <div class="result-bar">
+      <div class="result-meta">
+        <span class="result-status"><span class="status-dot"></span>Run complete</span>
+        <span id="benchRunMeta">No run yet</span>
+      </div>
+      <span class="result-runtime" id="benchRuntime"></span>
+    </div>
+
+    <div class="finding" aria-live="polite">
+      <span class="eyebrow finding-label">Reading <span class="slash">/</span> Fig. 02</span>
+      <p id="benchInsight">Run the comparison to fill the figures.</p>
+    </div>
+
+    <section class="panel scoreboard-panel" aria-labelledby="benchTableTitle">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">Table 02</span>
+          <h2 class="panel-title" id="benchTableTitle">Scoreboard · this run</h2>
+        </div>
+        <span class="panel-note" id="benchTableNote">Ranked by average reward per pull</span>
+      </div>
+      <div class="table-scroll">
+        <table class="scoreboard" id="benchTable">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">Strategy</th>
+              <th scope="col" class="num">Avg reward</th>
+              <th scope="col" class="num">Last 10% reward</th>
+              <th scope="col" class="num">Optimal · last 10%</th>
+              <th scope="col" class="num">Cumulative regret</th>
+              <th scope="col" class="num">Best-arm pick</th>
+            </tr>
+          </thead>
+          <tbody id="benchTableBody">
+            <tr><td colspan="7" class="table-empty">No results yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="charts-grid">
+      <section class="panel chart-card chart-wide" aria-labelledby="rewardChartTitle">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">Fig. 02A</span>
+            <h2 class="panel-title" id="rewardChartTitle">Average reward per pull</h2>
+          </div>
+          <span class="panel-note">Higher is better</span>
+        </div>
+        <div class="panel-body chart-body">
+          <div class="chart-legend" id="legendReward"></div>
+          <div class="chart-frame">
+            <canvas id="chartReward" role="img" aria-label="Line chart comparing average reward per pull for the enabled strategies"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel chart-card" aria-labelledby="optimalChartTitle">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">Fig. 02B</span>
+            <h2 class="panel-title" id="optimalChartTitle">Optimal arm selected</h2>
+          </div>
+          <span class="panel-note">% of pulls</span>
+        </div>
+        <div class="panel-body chart-body">
+          <div class="chart-legend" id="legendOptimal"></div>
+          <div class="chart-frame">
+            <canvas id="chartOptimal" role="img" aria-label="Line chart comparing the percentage of optimal arm selections for the enabled strategies"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel chart-card" aria-labelledby="regretChartTitle">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">Fig. 02C</span>
+            <h2 class="panel-title" id="regretChartTitle">Cumulative regret</h2>
+          </div>
+          <span class="panel-note">Lower is better</span>
+        </div>
+        <div class="panel-body chart-body">
+          <div class="chart-legend" id="legendRegret"></div>
+          <div class="chart-frame">
+            <canvas id="chartRegret" role="img" aria-label="Line chart comparing cumulative regret per run for the enabled strategies"></canvas>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <p class="figure-note" id="benchFootnote">Figures appear after the first run. Average reward and optimal rate use a short trailing mean over runs; cumulative regret is the reward left behind by not playing the true best arm.</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/benchmark.js') }}"></script>
+{% endblock %}

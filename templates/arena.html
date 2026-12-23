@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% block title %}Live arena — BanditLabs{% endblock %}
+{% block body_class %}page-lab page-arena{% endblock %}
+
+{% block content %}
+<header class="chapter-head">
+  <p class="crumbs"><a href="{{ url_for('index') }}">Manual</a><span>/</span><span>Lab 01</span></p>
+  <p class="eyebrow chapter-meta">Live arena · One episode · One pull at a time</p>
+  <h1 class="chapter-title">Watch one bandit <em>make up its mind.</em></h1>
+  <p class="chapter-sub">Choose a strategy, then pull. The rack shows what the algorithm believes. Turn on <strong>Reveal truth</strong> to compare that belief with the hidden means.</p>
+  <div class="chapter-rule" aria-hidden="true"><span></span></div>
+</header>
+
+<div class="strategy-tabs" role="tablist" aria-label="Strategy">
+  <button type="button" class="strategy-tab is-active" role="tab" aria-selected="true" data-algo="epsilon_greedy">
+    <span class="tab-num">01</span><span class="tab-name">ε-Greedy</span><span class="tab-glyph" aria-hidden="true">ε</span>
+  </button>
+  <button type="button" class="strategy-tab" role="tab" aria-selected="false" data-algo="optimistic">
+    <span class="tab-num">02</span><span class="tab-name">Optimistic</span><span class="tab-glyph" aria-hidden="true">Q₀</span>
+  </button>
+  <button type="button" class="strategy-tab" role="tab" aria-selected="false" data-algo="ucb">
+    <span class="tab-num">03</span><span class="tab-name">UCB</span><span class="tab-glyph" aria-hidden="true">√</span>
+  </button>
+  <button type="button" class="strategy-tab" role="tab" aria-selected="false" data-algo="gradient">
+    <span class="tab-num">04</span><span class="tab-name">Gradient</span><span class="tab-glyph" aria-hidden="true">π</span>
+  </button>
+</div>
+
+<div class="workbench arena-workbench">
+  <aside class="rail panel" aria-label="Episode settings">
+    <div class="rail-head">
+      <span class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-sliders"></use></svg>Setup</span>
+      <span class="rail-note">Changes restart the episode</span>
+    </div>
+    <div class="rail-body">
+      <section class="rail-section">
+        <h2 class="rail-title">Environment</h2>
+        <div class="field">
+          <span class="field-label">Reward type</span>
+          <div class="seg" id="arenaEnvSeg" role="group" aria-label="Reward type">
+            <button type="button" class="is-active" data-env="normal" aria-pressed="true">Normal</button>
+            <button type="button" data-env="bernoulli" aria-pressed="false">Bernoulli</button>
+          </div>
+          <p class="field-help" id="arenaEnvHelp">True means ~ N(0, 1). Each pull returns mean + N(0, 1).</p>
+        </div>
+        <div class="field">
+          <div class="field-label-row">
+            <label for="arenaArms">Arms</label>
+            <output class="range-value" id="arenaArmsOut" for="arenaArms">10</output>
+          </div>
+          <input type="range" id="arenaArms" min="3" max="12" step="1" value="10" data-output="arenaArmsOut">
+        </div>
+        <div class="field">
+          <div class="switch-row">
+            <div>
+              <label class="field-label" for="arenaDrift">Drifting arms</label>
+              <p class="field-help">Random-walk the true means after each pull.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="arenaDrift">
+              <span class="switch-track"></span>
+            </label>
+          </div>
+          <div class="sub-fields" id="arenaDriftFields" hidden>
+            <div class="field-label-row">
+              <label for="arenaDriftStd">Drift σ</label>
+              <output class="range-value" id="arenaDriftStdOut" for="arenaDriftStd">0.010</output>
+            </div>
+            <input type="range" id="arenaDriftStd" min="0.005" max="0.1" step="0.005" value="0.01" data-output="arenaDriftStdOut" data-format="sigma">
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="arenaSeed">Seed</label>
+          <input class="input" type="number" id="arenaSeed" min="0" max="4294967295" step="1" value="11">
+        </div>
+      </section>
+
+      <section class="rail-section">
+        <h2 class="rail-title">Strategy parameters</h2>
+
+        <div class="param-group" data-algo="epsilon_greedy">
+          <div class="field">
+            <div class="field-label-row">
+              <label for="arenaEps">ε (exploration rate)</label>
+              <output class="range-value" id="arenaEpsOut" for="arenaEps">0.10</output>
+            </div>
+            <input type="range" id="arenaEps" min="0" max="0.5" step="0.01" value="0.10" data-output="arenaEpsOut" data-format="decimal">
+          </div>
+          <div class="field">
+            <label class="field-label" for="arenaEpsStep">Step-size rule</label>
+            <select class="select" id="arenaEpsStep">
+              <option value="sample">Sample average</option>
+              <option value="constant">Constant α</option>
+            </select>
+          </div>
+          <div class="field alpha-wrap" data-alpha-for="arenaEpsStep" hidden>
+            <label class="field-label" for="arenaEpsAlpha">α (step size)</label>
+            <input class="input" type="number" id="arenaEpsAlpha" min="0.01" max="1" step="0.01" value="0.1">
+          </div>
+          <p class="field-help">Greedy with probability 1 − ε. A uniform random arm with probability ε.</p>
+        </div>
+
+        <div class="param-group" data-algo="optimistic" hidden>
+          <div class="field">
+            <label class="field-label" for="arenaOptQ0">Initial value Q₀</label>
+            <input class="input" type="number" id="arenaOptQ0" min="-10" max="10" step="0.1" value="5">
+            <p class="field-help">Set above the rewards you expect. High optimism forces early tries.</p>
+          </div>
+          <div class="field">
+            <label class="field-label" for="arenaOptAlpha">α (step size)</label>
+            <input class="input" type="number" id="arenaOptAlpha" min="0.01" max="1" step="0.01" value="0.1">
+          </div>
+          <p class="field-help">Purely greedy selection, with a fixed step size. There is no ε.</p>
+        </div>
+
+        <div class="param-group" data-algo="ucb" hidden>
+          <div class="field">
+            <div class="field-label-row">
+              <label for="arenaUcbC">Exploration c</label>
+              <output class="range-value" id="arenaUcbCOut" for="arenaUcbC">2.0</output>
+            </div>
+            <input type="range" id="arenaUcbC" min="0" max="4" step="0.1" value="2" data-output="arenaUcbCOut" data-format="decimal">
+          </div>
+          <div class="field">
+            <label class="field-label" for="arenaUcbStep">Step-size rule</label>
+            <select class="select" id="arenaUcbStep">
+              <option value="sample">Sample average</option>
+              <option value="constant">Constant α</option>
+            </select>
+          </div>
+          <div class="field alpha-wrap" data-alpha-for="arenaUcbStep" hidden>
+            <label class="field-label" for="arenaUcbAlpha">α (step size)</label>
+            <input class="input" type="number" id="arenaUcbAlpha" min="0.01" max="1" step="0.01" value="0.1">
+          </div>
+          <p class="field-help">Untried arms go first. Then choose argmax of Q(a) + c · √(ln t / N(a)).</p>
+        </div>
+
+        <div class="param-group" data-algo="gradient" hidden>
+          <div class="field">
+            <label class="field-label" for="arenaGradAlpha">α (step size)</label>
+            <input class="input" type="number" id="arenaGradAlpha" min="0.01" max="1" step="0.01" value="0.1">
+          </div>
+          <div class="field">
+            <div class="switch-row">
+              <div>
+                <label class="field-label" for="arenaGradBaseline">Reward baseline</label>
+                <p class="field-help">Subtract the running mean reward from each reward.</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="arenaGradBaseline" checked>
+                <span class="switch-track"></span>
+              </label>
+            </div>
+          </div>
+          <p class="field-help">Pull from a softmax over preferences H. Every preference moves on every pull.</p>
+        </div>
+      </section>
+    </div>
+    <div class="rail-foot">
+      <button type="button" class="btn btn-secondary btn-full" id="arenaRestart">
+        <svg class="icon" aria-hidden="true"><use href="#i-reset"></use></svg>
+        Restart episode
+      </button>
+    </div>
+  </aside>
+
+  <div class="stage-wrap" id="arenaStage">
+    <div class="loading-veil" id="arenaLoading" hidden>
+      <span class="spinner" aria-hidden="true"></span>
+      <span class="eyebrow">Dealing a fresh bandit…</span>
+    </div>
+
+    <div class="toolbar panel">
+      <div class="transport">
+        <button type="button" class="btn btn-primary" id="arenaPlay">
+          <svg class="icon" aria-hidden="true"><use href="#i-play" id="arenaPlayIcon"></use></svg>
+          <span id="arenaPlayLabel">Play</span>
+        </button>
+        <button type="button" class="btn btn-secondary" id="arenaStep">
+          <svg class="icon" aria-hidden="true"><use href="#i-step"></use></svg>
+          Step once
+        </button>
+        <button type="button" class="btn btn-secondary" id="arenaStep10">
+          <svg class="icon" aria-hidden="true"><use href="#i-step"></use></svg>
+          +10 pulls
+        </button>
+      </div>
+      <div class="transport-meta">
+        <label class="speed-control" for="arenaSpeed">
+          <span class="field-label">Speed</span>
+          <select class="select select-small" id="arenaSpeed">
+            <option value="700">Slow</option>
+            <option value="280" selected>Normal</option>
+            <option value="80">Fast</option>
+          </select>
+        </label>
+        <div class="status-chip" id="arenaStatus">
+          <span class="status-dot"></span>
+          <span id="arenaStatusText">Ready</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="metric-strip panel" aria-label="Episode metrics">
+      <div class="metric">
+        <span class="metric-label">Pulls</span>
+        <span class="metric-value" id="arenaT">0</span>
+        <span class="metric-sub">so far</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Total reward</span>
+        <span class="metric-value" id="arenaTotal">—</span>
+        <span class="metric-sub">sum of R</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Avg reward</span>
+        <span class="metric-value" id="arenaAvg">—</span>
+        <span class="metric-sub">per pull</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Optimal pulls</span>
+        <span class="metric-value" id="arenaOptimal">—</span>
+        <span class="metric-sub">true best arm</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">Cumulative regret</span>
+        <span class="metric-value" id="arenaRegret">—</span>
+        <span class="metric-sub">reward left behind</span>
+      </div>
+    </div>
+
+    <div class="arena-grid">
+      <section class="panel arm-panel" aria-labelledby="armMapTitle">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">Fig. 01A</span>
+            <h2 class="panel-title" id="armMapTitle">Arm map</h2>
+          </div>
+          <label class="reveal-toggle" for="arenaReveal">
+            <span class="field-label">Reveal truth</span>
+            <span class="switch">
+              <input type="checkbox" id="arenaReveal">
+              <span class="switch-track"></span>
+            </span>
+          </label>
+        </div>
+        <div class="panel-body">
+          <div class="arm-legend" id="armLegend"></div>
+          <div class="arm-map" id="armMap"></div>
+          <div class="arm-foot">
+            <div class="recent-head">
+              <span class="eyebrow">Recent pulls</span>
+              <span class="eyebrow" id="arenaRecentCount">0 shown</span>
+            </div>
+            <div class="recent-pulls" id="arenaRecent">
+              <span class="empty-inline">No pulls yet. Press “Step once” to begin.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="arena-side">
+        <section class="pull-panel blueprint" aria-labelledby="lastPullTitle">
+          <div class="pull-head">
+            <span class="eyebrow" id="lastPullTitle">Last pull</span>
+            <span class="eyebrow" id="arenaLastStep">Step —</span>
+          </div>
+          <div class="pull-main">
+            <span class="pull-arm" id="arenaLastArm">—</span>
+            <span class="pull-reward" id="arenaLastReward">—</span>
+          </div>
+          <p class="pull-detail" id="arenaLastDetail">The next arm is chosen by the active strategy.</p>
+          <div class="pull-tags" id="arenaLastTags"></div>
+        </section>
+
+        <section class="panel chart-panel" aria-labelledby="arenaChartTitle">
+          <div class="panel-head">
+            <div>
+              <span class="eyebrow">Fig. 01B</span>
+              <h2 class="panel-title" id="arenaChartTitle">Running average reward</h2>
+            </div>
+            <span class="chart-unit">REWARD / PULL</span>
+          </div>
+          <div class="panel-body chart-body">
+            <div class="chart-frame chart-frame-sm">
+              <canvas id="arenaChart" role="img" aria-label="Line chart of the running average reward for this episode"></canvas>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <p class="stage-note">
+      <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+      <span>The rack shows the algorithm’s signal: Q estimates for value-based rules, or policy probabilities π(a) for the gradient bandit. True means stay hidden until you reveal them. Drift moves the means after each pull.</span>
+    </p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/arena.js') }}"></script>
+{% endblock %}

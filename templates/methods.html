@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+{% block title %}Reference — BanditLabs{% endblock %}
+{% block body_class %}page-methods{% endblock %}
+
+{% block content %}
+<header class="chapter-head">
+  <p class="crumbs"><a href="{{ url_for('index') }}">Manual</a><span>/</span><span>Reference</span></p>
+  <p class="eyebrow chapter-meta">Reference sheet · Notation, update rules, testbed, sources</p>
+  <h1 class="chapter-title">The rules behind <em>the rack.</em></h1>
+  <p class="chapter-sub">A short field guide to the four strategies, the drifting-arm variant, and the Monte Carlo recipe used by every lab in BanditLabs.</p>
+  <div class="chapter-rule" aria-hidden="true"><span></span></div>
+  <nav class="anchor-row" aria-label="On this page">
+    <a href="#rules">Four rules</a>
+    <a href="#compare">At a glance</a>
+    <a href="#drift">Drifting arms</a>
+    <a href="#testbed">Testbed recipe</a>
+    <a href="#limits">Limits</a>
+    <a href="#references">References</a>
+  </nav>
+</header>
+
+<article class="manual-article">
+  <section class="manual-section" id="rules" aria-labelledby="rules-title">
+    <div class="manual-section-head">
+      <p class="eyebrow">01 <span class="slash">/</span> The four rules</p>
+      <h2 class="section-display" id="rules-title">What each strategy <em>does next.</em></h2>
+      <p class="section-intro">All four keep a small memory and use it to pick the next arm. They differ in how they turn that memory into exploration.</p>
+    </div>
+
+    <div class="notation-strip" aria-label="Notation">
+      <span><b>A<sub>t</sub></b> arm pulled at step t</span>
+      <span><b>R<sub>t</sub></b> reward it returns</span>
+      <span><b>Q<sub>t</sub>(a)</b> estimated value of arm a</span>
+      <span><b>N<sub>t</sub>(a)</b> times arm a was pulled</span>
+      <span><b>α</b> step size</span>
+    </div>
+
+    <article class="method-ref" id="epsilon">
+      <div class="method-ref-head">
+        <div class="method-ref-title">
+          <span class="eyebrow">M.01</span>
+          <h3>ε-Greedy</h3>
+        </div>
+        <span class="tag">Value-based · random exploration</span>
+      </div>
+      <div class="method-ref-grid">
+        <div class="method-prose">
+          <p class="method-idea">Most of the time, take the arm with the highest current estimate. With probability ε, ignore the estimates and pull a uniformly random arm.</p>
+          <p>The ε random pull is the only exploration. A small ε explores rarely and may lock onto a wrong arm early. A large ε keeps learning but leaves reward on the table. The rule is simple and cheap, which makes it a useful baseline.</p>
+        </div>
+        <div class="formula-box">
+          <span class="formula-label">Select</span>
+          <div class="eq-lines">
+            <div><span class="eq-lhs">A<sub>t</sub> =</span> uniform random arm <span class="eq-cond">with probability ε</span></div>
+            <div><span class="eq-lhs">A<sub>t</sub> =</span> argmax<sub>a</sub> Q<sub>t</sub>(a) <span class="eq-cond">with probability 1 − ε</span></div>
+          </div>
+          <span class="formula-label">Learn</span>
+          <div class="formula">Q<sub>t+1</sub>(A<sub>t</sub>) = Q<sub>t</sub>(A<sub>t</sub>) + α<sub>t</sub> [ R<sub>t</sub> − Q<sub>t</sub>(A<sub>t</sub>) ]</div>
+          <p class="formula-note">α<sub>t</sub> = 1 / N<sub>t</sub>(A<sub>t</sub>) for a sample average, or a fixed α for a constant step size. Other arms do not move.</p>
+        </div>
+      </div>
+      <dl class="method-facts">
+        <div><dt>Explores by</dt><dd>Random pulls at rate ε</dd></div>
+        <div><dt>Main knob</dt><dd>ε (and α for drift)</dd></div>
+        <div><dt>Watch out</dt><dd>Exploration is undirected; it wastes pulls on clearly bad arms</dd></div>
+      </dl>
+    </article>
+
+    <article class="method-ref" id="optimistic">
+      <div class="method-ref-head">
+        <div class="method-ref-title">
+          <span class="eyebrow">M.02</span>
+          <h3>Optimistic initial values</h3>
+        </div>
+        <span class="tag">Value-based · curiosity from a high start</span>
+      </div>
+      <div class="method-ref-grid">
+        <div class="method-prose">
+          <p class="method-idea">Start every arm at a value higher than any reward you expect. Then act greedily, with no ε at all.</p>
+          <p>The first pull of an arm is a disappointment: the reward sits below Q₀, so its estimate drops. Untried arms keep their optimistic value and look better, which drives you to try each one. Once all arms have been sampled, the optimism is gone and the rule behaves like a greedy learner. It is a neat trick for a fixed testbed, and a weak one when the arms keep changing.</p>
+        </div>
+        <div class="formula-box">
+          <span class="formula-label">Initialise</span>
+          <div class="formula">Q<sub>1</sub>(a) = Q<sub>0</sub> for every arm a</div>
+          <span class="formula-label">Select</span>
+          <div class="formula">A<sub>t</sub> = argmax<sub>a</sub> Q<sub>t</sub>(a)</div>
+          <span class="formula-label">Learn</span>
+          <div class="formula">Q<sub>t+1</sub>(A<sub>t</sub>) = Q<sub>t</sub>(A<sub>t</sub>) + α [ R<sub>t</sub> − Q<sub>t</sub>(A<sub>t</sub>) ]</div>
+          <p class="formula-note">Our default is Q₀ = 5 and α = 0.1 for normal rewards with means near zero. For Bernoulli rewards the app suggests Q₀ = 0.9.</p>
+        </div>
+      </div>
+      <dl class="method-facts">
+        <div><dt>Explores by</dt><dd>Early disappointment, then nothing</dd></div>
+        <div><dt>Main knob</dt><dd>Initial value Q₀ and step size α</dd></div>
+        <div><dt>Watch out</dt><dd>Exploration is temporary; it cannot track a moving best arm by itself</dd></div>
+      </dl>
+    </article>
+
+    <article class="method-ref" id="ucb">
+      <div class="method-ref-head">
+        <div class="method-ref-title">
+          <span class="eyebrow">M.03</span>
+          <h3>Upper Confidence Bound</h3>
+        </div>
+        <span class="tag">Value-based · optimism in the face of uncertainty</span>
+      </div>
+      <div class="method-ref-grid">
+        <div class="method-prose">
+          <p class="method-idea">Try every arm once. After that, rank arms by an optimistic upper bound: the current estimate plus a bonus for how little the arm has been tried.</p>
+          <p>The bonus contains ln t / N<sub>t</sub>(a), so it grows when an arm is ignored and shrinks when an arm is pulled. UCB explores uncertain arms on purpose rather than at random. With a bounded-reward testbed, UCB1 has a finite-time regret guarantee; our Gaussian testbed is a teaching analogue, not that guarantee’s original setting.</p>
+        </div>
+        <div class="formula-box">
+          <span class="formula-label">Select</span>
+          <div class="formula">A<sub>t</sub> = argmax<sub>a</sub> [ Q<sub>t</sub>(a) + c √( ln t / N<sub>t</sub>(a) ) ]</div>
+          <span class="formula-label">Learn</span>
+          <div class="formula">Q<sub>t+1</sub>(A<sub>t</sub>) = Q<sub>t</sub>(A<sub>t</sub>) + α<sub>t</sub> [ R<sub>t</sub> − Q<sub>t</sub>(A<sub>t</sub>) ]</div>
+          <p class="formula-note">Untried arms are selected first. The default c = 2 follows Sutton &amp; Barto’s illustrative form. The UCB1 convention √(2 ln t / N) is the same as c = √2 in this notation, so compare c values with the formula in view.</p>
+        </div>
+      </div>
+      <dl class="method-facts">
+        <div><dt>Explores by</dt><dd>Uncertainty bonus, not chance</dd></div>
+        <div><dt>Main knob</dt><dd>Exploration coefficient c</dd></div>
+        <div><dt>Watch out</dt><dd>Uses sample counts by default; switch to constant α to react to drift</dd></div>
+      </dl>
+    </article>
+
+    <article class="method-ref" id="gradient">
+      <div class="method-ref-head">
+        <div class="method-ref-title">
+          <span class="eyebrow">M.04</span>
+          <h3>Gradient bandit</h3>
+        </div>
+        <span class="tag">Policy-based · softmax preferences</span>
+      </div>
+      <div class="method-ref-grid">
+        <div class="method-prose">
+          <p class="method-idea">Keep a preference H(a) for each arm and turn the preferences into probabilities with a softmax. Pull an arm by sampling from that policy.</p>
+          <p>After a reward, move the preferences. A reward above the baseline pushes the chosen arm’s preference up and all others down, in proportion to their current probability. A reward below the baseline does the reverse. Exploration comes from the shape of the policy, not from a separate random switch. There are no Q estimates here: the app displays π(a) instead.</p>
+        </div>
+        <div class="formula-box">
+          <span class="formula-label">Policy</span>
+          <div class="formula formula-frac">
+            <span>π<sub>t</sub>(a) =</span>
+            <span class="frac"><span class="frac-num">exp(H<sub>t</sub>(a))</span><span class="frac-den">Σ<sub>b</sub> exp(H<sub>t</sub>(b))</span></span>
+          </div>
+          <span class="formula-label">Learn · every arm moves</span>
+          <div class="formula">H<sub>t+1</sub>(a) = H<sub>t</sub>(a) + α (R<sub>t</sub> − B<sub>t</sub>) ( 1{a = A<sub>t</sub>} − π<sub>t</sub>(a) )</div>
+          <p class="formula-note">B<sub>t</sub> is a baseline: the mean reward before step t, or zero if the baseline is off. In code, subtract max(H) before exp for numerical stability.</p>
+        </div>
+      </div>
+      <dl class="method-facts">
+        <div><dt>Explores by</dt><dd>Sampling from a softmax policy</dd></div>
+        <div><dt>Main knob</dt><dd>Step size α (and the baseline)</dd></div>
+        <div><dt>Watch out</dt><dd>Reward scale matters; a fixed α can sharpen or flatten the policy quickly</dd></div>
+      </dl>
+    </article>
+  </section>
+
+  <section class="manual-section" id="compare" aria-labelledby="compare-title">
+    <div class="manual-section-head">
+      <p class="eyebrow">02 <span class="slash">/</span> At a glance</p>
+      <h2 class="section-display" id="compare-title">Same goal, <em>different instincts.</em></h2>
+    </div>
+    <div class="table-scroll">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th scope="col">Strategy</th>
+            <th scope="col">How it explores</th>
+            <th scope="col">What it stores</th>
+            <th scope="col">Fixed arms</th>
+            <th scope="col">Drifting arms</th>
+            <th scope="col">Main knob</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">ε-Greedy</th>
+            <td>Random pull with probability ε</td>
+            <td>Q(a), N(a), or fixed α</td>
+            <td>Strong baseline; sample average converges</td>
+            <td>Only with constant α; its random pulls never stop</td>
+            <td>ε, α</td>
+          </tr>
+          <tr>
+            <th scope="row">Optimistic starts</th>
+            <td>High Q₀ makes untried arms look best</td>
+            <td>Q(a), fixed α</td>
+            <td>Good early exploration on stationary arms</td>
+            <td>Weak: optimism fades and nothing restarts it</td>
+            <td>Q₀, α</td>
+          </tr>
+          <tr>
+            <th scope="row">UCB</th>
+            <td>Bonus for high uncertainty</td>
+            <td>Q(a), N(a), or fixed α</td>
+            <td>Directed exploration; often efficient</td>
+            <td>With constant α, though c may need retuning</td>
+            <td>c, α</td>
+          </tr>
+          <tr>
+            <th scope="row">Gradient bandit</th>
+            <td>Softmax policy sampling</td>
+            <td>Preferences H(a), baseline</td>
+            <td>Competitive when α is well chosen</td>
+            <td>With fixed α, preferences can re-adapt</td>
+            <td>α, baseline</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="table-caption">Table 04. Qualitative comparison. The benchmark and drift lab give the measured answer for a chosen seed, horizon, and parameter set.</p>
+  </section>
+
+  <section class="manual-section" id="drift" aria-labelledby="drift-title">
+    <div class="manual-section-head">
+      <p class="eyebrow">03 <span class="slash">/</span> When the arms move</p>
+      <h2 class="section-display" id="drift-title">Non-stationary arms make <em>forgetting useful.</em></h2>
+      <p class="section-intro">A sample average treats every past reward as equally important. That is optimal when the true mean holds still. It is the wrong memory when the mean moves.</p>
+    </div>
+    <div class="drift-grid">
+      <div class="manual-prose">
+        <p>In the drift lab, every true mean starts at the same value. After each pull, each arm gets an independent random-walk step:</p>
+        <div class="formula-box formula-box-inline">
+          <div class="formula">q*<sub>t+1</sub>(a) = q*<sub>t</sub>(a) + η<sub>t,a</sub>, &nbsp; η<sub>t,a</sub> ∼ N(0, σ²)</div>
+        </div>
+        <p>The reward still comes from the current mean with extra noise. The best arm at step t is whichever arm has the highest q*<sub>t</sub>(a) at that moment, so it can change from one pull to the next.</p>
+        <p>Now rewrite the update with a constant step size:</p>
+        <div class="formula-box formula-box-inline">
+          <div class="formula">Q<sub>t+1</sub> = (1 − α) Q<sub>t</sub> + α R<sub>t</sub></div>
+        </div>
+        <p>The weight on a reward from k pulls ago is α(1 − α)<sup>k</sup>. Recent rewards dominate, and the estimate can follow a moving mean. Sample averaging keeps weight 1/N on every old reward, so old evidence drags the estimate toward a past that no longer exists.</p>
+      </div>
+      <aside class="margin-note">
+        <span class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>Reading the drift lab</span>
+        <p><strong>Optimal pulls</strong> counts how often the chosen arm had the highest true mean at that exact step. It is the fairest tracking signal because the target moves.</p>
+        <p><strong>Cumulative regret</strong> adds up the gap between the best current mean and the chosen mean. A tracking rule keeps this curve flatter than a rule chained to the past.</p>
+        <a class="text-link" href="{{ url_for('drift_lab') }}">Open the drift lab <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+      </aside>
+    </div>
+  </section>
+
+  <section class="manual-section" id="testbed" aria-labelledby="testbed-title">
+    <div class="manual-section-head">
+      <p class="eyebrow">04 <span class="slash">/</span> Testbed recipe</p>
+      <h2 class="section-display" id="testbed-title">How the numbers <em>are made.</em></h2>
+    </div>
+    <ol class="recipe-list">
+      <li>
+        <span class="recipe-num">01</span>
+        <div>
+          <h3>Build many bandit problems.</h3>
+          <p>For stationary normal arms, draw ten true means from N(0, 1). Each pull returns N(q*(a), 1). For Bernoulli arms, draw each true success probability from U(0.1, 0.9) and return 1 with that probability, otherwise 0.</p>
+        </div>
+      </li>
+      <li>
+        <span class="recipe-num">02</span>
+        <div>
+          <h3>Give every strategy the same problems.</h3>
+          <p>All enabled rules face the same initial means and the same drift path in each run. Each rule gets its own action randomness and reward draws, seeded from the experiment seed. That keeps the comparison paired without making the rules share one sequence of lucky noise.</p>
+        </div>
+      </li>
+      <li>
+        <span class="recipe-num">03</span>
+        <div>
+          <h3>Repeat over independent runs.</h3>
+          <p>The app defaults to 300 runs of 1,000 pulls. The textbook’s standard testbed is 2,000 runs of 1,000 pulls; the benchmark accepts that setting, but it takes longer. One run is an anecdote, not a result.</p>
+        </div>
+      </li>
+      <li>
+        <span class="recipe-num">04</span>
+        <div>
+          <h3>Average and read three views.</h3>
+          <p><strong>Average reward</strong> is the mean reward per pull. <strong>Optimal action %</strong> is the fraction of pulls on a truly best arm. <strong>Cumulative regret</strong> is the total gap between the current best mean and the chosen arm’s mean, averaged per run. For the drift testbed, all means start equal at 0 (or 0.5 for Bernoulli) and move after each pull with σ = 0.01 by default.</p>
+        </div>
+      </li>
+    </ol>
+    <div class="callout">
+      <span class="eyebrow">Teaching defaults, not universal optima</span>
+      <p>ε = 0.10, Q₀ = 5 with α = 0.10, UCB c = 2, and gradient α = 0.10 are clear starting points from the textbook examples. They are not claimed to be the best values for every testbed. When drift is switched on in the benchmark, the interface moves ε-greedy and UCB to constant α so the first run shows tracking rather than a stale average.</p>
+    </div>
+  </section>
+
+  <section class="manual-section" id="limits" aria-labelledby="limits-title">
+    <div class="manual-section-head">
+      <p class="eyebrow">05 <span class="slash">/</span> Limits</p>
+      <h2 class="section-display" id="limits-title">Read every chart <em>with care.</em></h2>
+    </div>
+    <ul class="limit-list">
+      <li><strong>Seed noise.</strong> Changing the seed changes the bandit problems, the reward noise, and the ranking at close margins. Try at least two or three seeds before you trust a small gap.</li>
+      <li><strong>Parameter sensitivity.</strong> Each rule has its own knobs. A weak showing can mean a poor setting rather than a poor idea, so report the parameters with the result.</li>
+      <li><strong>Reward assumptions.</strong> UCB’s classic guarantee is for bounded rewards; this lab’s normal testbed is unbounded. The gradient bandit reacts to reward scale, so compare it at the same scale across rules.</li>
+      <li><strong>Drift model.</strong> The drift lab uses a simple unbiased random walk. Real recommendation, pricing, and ad systems can shift, reset, or trend. The best rule on this testbed may not be the best rule on another.</li>
+      <li><strong>Visual smoothing.</strong> Average reward and optimal-rate lines use a short trailing mean to make trends readable. The scoreboard uses the raw averages, plus the last 10% window for late performance.</li>
+    </ul>
+  </section>
+
+  <section class="manual-section" id="references" aria-labelledby="references-title">
+    <div class="manual-section-head">
+      <p class="eyebrow">06 <span class="slash">/</span> Sources</p>
+      <h2 class="section-display" id="references-title">Where the rules <em>come from.</em></h2>
+    </div>
+    <ol class="reference-list">
+      <li>
+        <span class="ref-num">[1]</span>
+        <div>
+          <p class="ref-title">Sutton, R. S. &amp; Barto, A. G. (2018). <em>Reinforcement Learning: An Introduction</em> (2nd ed.). MIT Press.</p>
+          <p class="ref-note">Chapter 2, “Multi-armed Bandits”: §2.2–2.4 (action values and ε-greedy), §2.6 (optimistic initial values), §2.7 (UCB), §2.8 (gradient bandit), and Exercise 2.5 (non-stationary testbed).</p>
+          <div class="ref-links">
+            <a class="text-link" href="https://web.stanford.edu/class/psych209/Readings/SuttonBartoIPRLBook2ndEd.pdf" target="_blank" rel="noopener noreferrer">Chapter 2 PDF <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></a>
+            <a class="text-link" href="http://incompleteideas.net/book/the-book-2nd.html" target="_blank" rel="noopener noreferrer">Book page <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></a>
+          </div>
+        </div>
+      </li>
+      <li>
+        <span class="ref-num">[2]</span>
+        <div>
+          <p class="ref-title">Auer, P., Cesa-Bianchi, N. &amp; Fischer, P. (2002). “Finite-time Analysis of the Multiarmed Bandit Problem.” <em>Machine Learning</em>, 47, 235–256.</p>
+          <p class="ref-note">Original analysis of the UCB1 strategy for rewards bounded in [0, 1].</p>
+          <div class="ref-links">
+            <a class="text-link" href="https://doi.org/10.1023/A:1013689704352" target="_blank" rel="noopener noreferrer">doi:10.1023/A:1013689704352 <svg class="icon" aria-hidden="true"><use href="#i-external"></use></svg></a>
+          </div>
+        </div>
+      </li>
+    </ol>
+    <div class="reference-close">
+      <p>Everything in this manual runs locally in BanditLabs. No result is precomputed: every scoreboard and chart comes from a fresh simulation with the settings you choose.</p>
+      <div class="reference-actions">
+        <a class="btn btn-primary" href="{{ url_for('arena') }}">Try the live arena <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+        <a class="btn btn-secondary" href="{{ url_for('benchmark') }}">Run the benchmark <svg class="icon" aria-hidden="true"><use href="#i-activity"></use></svg></a>
+      </div>
+    </div>
+  </section>
+</article>
+{% endblock %}
