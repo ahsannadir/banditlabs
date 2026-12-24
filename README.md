@@ -1,5 +1,7 @@
 # BanditLabs
 
+![Bandit Labs](static/img/banditlabs-banner.svg)
+
 A small Flask web app for exploring multi-armed bandit strategies. It walks through the explore/use trade-off, runs live single-bandit episodes, benchmarks four strategies, and tests them when the hidden rewards drift.
 
 ## Run
